@@ -21,6 +21,16 @@ resource "aws_default_vpc" "default_vpc" {
 
 }
 
+variable "ssh_allowed_cidrs" {
+  description = "Networks allowed to SSH in, e.g. [\"203.0.113.10/32\"] (your public IP). Never 0.0.0.0/0."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.ssh_allowed_cidrs) > 0 && !contains(var.ssh_allowed_cidrs, "0.0.0.0/0")
+    error_message = "Set ssh_allowed_cidrs to specific networks; opening SSH to 0.0.0.0/0 exposes the instance to internet-wide brute forcing."
+  }
+}
+
 resource "aws_security_group" "allow_ssh" {
   name        = "allow_ssh"
   description = "Allow ssh inbound traffic"
@@ -28,7 +38,7 @@ resource "aws_security_group" "allow_ssh" {
   # using default VPC
   vpc_id      = aws_default_vpc.default_vpc.id
   ingress {
-    description = "TLS from VPC"
+    description = "SSH from trusted networks"
 
     # we should allow incoming and outoging
     # TCP packets
@@ -36,8 +46,8 @@ resource "aws_security_group" "allow_ssh" {
     to_port     = 22
     protocol    = "tcp"
 
-    # allow all traffic
-    cidr_blocks = ["0.0.0.0/0"]
+    # only the networks you list (was 0.0.0.0/0, i.e. the whole internet)
+    cidr_blocks = var.ssh_allowed_cidrs
   }
 
   tags = {
@@ -66,6 +76,16 @@ resource "aws_instance" "my_ec2" {
 
   # refering security group created earlier
   security_groups = [aws_security_group.allow_ssh.name]
+
+  # Require IMDSv2 tokens and encrypt the root volume
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
+
+  root_block_device {
+    encrypted = true
+  }
 
   tags = var.tags
 }
