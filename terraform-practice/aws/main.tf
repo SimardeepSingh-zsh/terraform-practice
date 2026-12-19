@@ -20,6 +20,17 @@ resource "aws_instance" "aws_ec2_test" {
         for_each = local.instances
         ami = each.value
         instance_type = "t2.micro"
+
+        # Require IMDSv2 tokens and encrypt the root volume
+        metadata_options {
+          http_endpoint = "enabled"
+          http_tokens   = "required"
+        }
+        root_block_device {
+          encrypted = true
+        }
+
         tags = {
      Name = each.key
   }
+}

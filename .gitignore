@@ -1,0 +1,11 @@
+# Terraform state contains resource IDs, IPs, account IDs and often secrets.
+# Keep it in a remote backend (project/dev already uses S3), never in git.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+override.tf
+override.tf.json
